@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { CartShell } from "@/components/cart-shell";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
@@ -31,9 +32,11 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <a className="skip-link" href="#contenido-principal">
           Saltar al contenido
         </a>
-        <SiteHeader />
-        {children}
-        <SiteFooter />
+        <CartShell>
+          <SiteHeader />
+          {children}
+          <SiteFooter />
+        </CartShell>
       </body>
     </html>
   );

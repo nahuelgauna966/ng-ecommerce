@@ -1,6 +1,6 @@
 # NG Gaming — tienda web
 
-Sitio público de NG Gaming, separado del panel administrativo. Incluye la estructura de la tienda y un catálogo conectado a los endpoints públicos de productos y categorías del backend. El carrito y los pedidos por WhatsApp se incorporarán en una rama posterior.
+Sitio público de NG Gaming, separado del panel administrativo. Incluye la estructura de la tienda, catálogo conectado a los endpoints públicos de productos y categorías del backend, y un carrito de consulta por WhatsApp.
 
 ## Requisitos
 
@@ -27,5 +27,7 @@ npm run build
 ```
 
 El catálogo ofrece búsqueda por nombre, filtros por categoría, tipo y marca, paginación y detalle con precio en ARS, disponibilidad e información técnica. Las solicitudes se hacen desde el servidor de Next.js, por lo que el navegador no requiere acceso CORS directo al backend.
+
+El carrito se guarda en el navegador y permite actualizar cantidades o quitar productos. Para habilitar el botón de consulta, copiá `.env.example` a `.env.local` y configurá `NEXT_PUBLIC_WHATSAPP_NUMBER` con el teléfono del negocio en formato internacional, solo dígitos (por ejemplo, código de país + código de área + número; sin `+`, espacios ni guiones). Reiniciá Next.js después de modificar la variable. El mensaje de WhatsApp incluye un subtotal orientativo sin envío y solicita confirmación de stock y precio; no genera una compra ni realiza un cobro.
 
 Los textos de preguntas frecuentes y políticas son una base provisional. Revisarlos y reemplazarlos con las condiciones comerciales definitivas antes de publicar la tienda.

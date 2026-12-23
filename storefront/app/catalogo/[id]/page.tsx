@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AddToCartButton } from "@/components/add-to-cart-button";
 import {
   formatPrice,
   getComponentLabel,
@@ -63,6 +64,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           <p className="product-detail__type">{getComponentLabel(product.componentType)}{product.category ? ` · ${product.category.name}` : ""}</p>
           <p className="product-detail__price">{formatPrice(product.price)}</p>
           <div className="product-detail__availability"><span aria-hidden="true" />{availability}</div>
+          <AddToCartButton className="product-detail__add" product={product} />
           <div className="product-detail__shipping">
             <span aria-hidden="true">↗</span>
             <p>El envío se cotiza y coordina luego de compartir tu dirección. El pago online todavía no está habilitado.</p>

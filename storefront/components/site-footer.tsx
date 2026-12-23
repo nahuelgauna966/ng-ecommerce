@@ -17,6 +17,7 @@ export function SiteFooter() {
           <p>Hardware y periféricos para llevar tu setup a otro nivel.</p>
           <nav aria-label="Enlaces del pie de página" className="footer-links">
             <Link href="/catalogo">Catálogo</Link>
+            <Link href="/carrito">Mi carrito</Link>
             <Link href="/nosotros">Nosotros</Link>
             <Link href="/preguntas-frecuentes">Preguntas frecuentes</Link>
             <Link href="/politicas">Políticas</Link>

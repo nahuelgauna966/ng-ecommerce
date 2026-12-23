@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { CartHeaderLink } from "@/components/cart-header-link";
+
 const navigation = [
   { href: "/", label: "Inicio" },
   { href: "/catalogo", label: "Catálogo" },
@@ -30,9 +32,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <Link className="header-cta" href="/preguntas-frecuentes">
-          Cómo comprar <span aria-hidden="true">↗</span>
-        </Link>
+        <CartHeaderLink />
       </div>
     </header>
   );
