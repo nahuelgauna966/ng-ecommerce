@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { AddToCartButton } from "@/components/add-to-cart-button";
 import {
   formatPrice,
   getComponentLabel,
@@ -54,6 +55,7 @@ export function ProductCard({ product }: { product: Product }) {
             <span aria-hidden="true">↗</span>
           </Link>
         </div>
+        <AddToCartButton className="product-card__add" product={product} />
       </div>
     </article>
   );
