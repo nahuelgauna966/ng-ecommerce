@@ -9,7 +9,7 @@ const questions = [
   {
     question: "¿Qué voy a encontrar en NG Gaming?",
     answer:
-      "La tienda se enfoca en computadoras gaming, componentes y periféricos. El catálogo online se incorporará en la siguiente etapa del sitio.",
+      "El catálogo reúne componentes y periféricos para gaming. Cada ficha muestra la información y disponibilidad publicada para el producto.",
   },
   {
     question: "¿En qué moneda se muestran los precios?",
@@ -28,7 +28,7 @@ const questions = [
   {
     question: "¿Cómo consulto por un producto?",
     answer:
-      "Los medios de contacto se publicarán junto con el catálogo. Por ahora, esta página es una presentación inicial de la tienda.",
+      "Podés revisar la ficha del producto para ver sus características, precio y disponibilidad. La coordinación de pedidos y contacto directo se incorporará en la siguiente etapa.",
   },
 ];
 

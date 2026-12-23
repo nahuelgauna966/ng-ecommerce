@@ -40,8 +40,8 @@ export default function HomePage() {
             realmente tuya.
           </p>
           <div className="hero__actions">
-            <Link className="button button--primary" href="/nosotros">
-              Conocé NG Gaming <span aria-hidden="true">↗</span>
+            <Link className="button button--primary" href="/catalogo">
+              Explorar catálogo <span aria-hidden="true">↗</span>
             </Link>
             <Link className="button button--text" href="/preguntas-frecuentes">
               Cómo funciona <span aria-hidden="true">→</span>
@@ -134,13 +134,13 @@ export default function HomePage() {
             <p className="eyebrow">NG Gaming · Argentina</p>
             <h2 id="launch-title">El próximo nivel empieza con una buena elección.</h2>
             <p>
-              Estamos preparando una nueva forma de encontrar hardware para tu
-              setup. Mientras tanto, conocé más sobre la tienda y cómo será la
-              experiencia de compra.
+              Explorá componentes y periféricos disponibles para tu setup. La
+              disponibilidad y el costo de envío se coordinan antes de confirmar
+              una compra.
             </p>
           </div>
-          <Link className="button button--light" href="/preguntas-frecuentes">
-            Ver preguntas frecuentes <span aria-hidden="true">↗</span>
+          <Link className="button button--light" href="/catalogo">
+            Explorar catálogo <span aria-hidden="true">↗</span>
           </Link>
           <span aria-hidden="true" className="launch-panel__decoration">NG</span>
         </div>
