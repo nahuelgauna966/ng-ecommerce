@@ -2,6 +2,7 @@ import Link from "next/link";
 
 const navigation = [
   { href: "/", label: "Inicio" },
+  { href: "/catalogo", label: "Catálogo" },
   { href: "/nosotros", label: "Nosotros" },
   { href: "/preguntas-frecuentes", label: "Preguntas frecuentes" },
   { href: "/politicas", label: "Políticas" },
