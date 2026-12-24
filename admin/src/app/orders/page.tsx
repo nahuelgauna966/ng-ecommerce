@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Search, X } from "lucide-react";
+import { Eye, MapPin, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +23,17 @@ interface OrderSummary {
   status: string;
   total: number | string;
   createdAt: string;
+  guestName: string | null;
+  guestEmail: string | null;
+  guestPhone: string | null;
+  guestDniCuit?: string | null;
+  shippingStreet: string | null;
+  shippingStreetNumber: string | null;
+  shippingCity: string | null;
+  shippingProvince: string | null;
+  shippingPostalCode: string | null;
+  shippingUnit: string | null;
+  shippingReference: string | null;
   user: { id: number; name: string; email: string } | null;
   payment: { status: string; method: string } | null;
 }
@@ -192,7 +203,29 @@ export default function OrdersPage() {
         {isLoading ? <EmptyRow text="Cargando pedidos..." /> : null}
         {errorMessage ? <EmptyRow destructive text={errorMessage} /> : null}
         {!isLoading && !errorMessage && data?.data.length === 0 ? <EmptyRow text="No hay pedidos para los filtros seleccionados." /> : null}
-        {!isLoading && !errorMessage ? data?.data.map((order) => <TableRow className="cursor-pointer" key={order.id} onClick={() => void openOrderDetail(order.id)}><TableCell className="font-medium">#{order.id}</TableCell><TableCell><div>{order.user?.name ?? "Cliente eliminado"}</div><div className="text-xs text-muted-foreground">{order.user?.email ?? "Sin email"}</div></TableCell><TableCell>{formatDate(order.createdAt)}</TableCell><TableCell>{formatCurrency(order.total)}</TableCell><TableCell><Badge variant={statusVariant(order.status)}>{statusLabels[order.status] ?? order.status}</Badge></TableCell><TableCell><Badge variant={order.payment?.status === "completed" ? "default" : "secondary"}>{order.payment ? paymentLabels[order.payment.status] ?? order.payment.status : "Sin pago"}</Badge></TableCell><TableCell className="text-right"><Button aria-label={`Ver pedido ${order.id}`} onClick={(event) => { event.stopPropagation(); void openOrderDetail(order.id); }} size="icon-sm" variant="ghost"><Eye aria-hidden="true" /></Button></TableCell></TableRow>) : null}
+        {!isLoading && !errorMessage ? data?.data.map((order) => {
+          const customerName = order.user?.name ?? order.guestName ?? "Cliente eliminado";
+          const customerEmail = order.user?.email ?? order.guestEmail ?? "Sin email";
+          const isGuestOrder = !order.user && Boolean(order.guestName || order.guestEmail);
+
+          return (
+            <TableRow className="cursor-pointer" key={order.id} onClick={() => void openOrderDetail(order.id)}>
+              <TableCell className="font-medium">#{order.id}</TableCell>
+              <TableCell>
+                <div className="flex items-center gap-2">
+                  <span>{customerName}</span>
+                  {isGuestOrder ? <Badge variant="outline">Invitado</Badge> : null}
+                </div>
+                <div className="text-xs text-muted-foreground">{customerEmail}</div>
+              </TableCell>
+              <TableCell>{formatDate(order.createdAt)}</TableCell>
+              <TableCell>{formatCurrency(order.total)}</TableCell>
+              <TableCell><Badge variant={statusVariant(order.status)}>{statusLabels[order.status] ?? order.status}</Badge></TableCell>
+              <TableCell><Badge variant={order.payment?.status === "completed" ? "default" : "secondary"}>{order.payment ? paymentLabels[order.payment.status] ?? order.payment.status : "Sin pago"}</Badge></TableCell>
+              <TableCell className="text-right"><Button aria-label={`Ver pedido ${order.id}`} onClick={(event) => { event.stopPropagation(); void openOrderDetail(order.id); }} size="icon-sm" variant="ghost"><Eye aria-hidden="true" /></Button></TableCell>
+            </TableRow>
+          );
+        }) : null}
       </TableBody></Table></div>
 
       <div className="flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><p>{data?.total ?? 0} pedido{data?.total === 1 ? "" : "s"} en total</p><div className="flex items-center gap-3"><Button disabled={page <= 1 || isLoading} onClick={() => setPage((current) => current - 1)} variant="outline">Anterior</Button><span>Página {data?.page ?? page} de {totalPages}</span><Button disabled={page >= totalPages || isLoading} onClick={() => setPage((current) => current + 1)} variant="outline">Siguiente</Button></div></div>
@@ -201,7 +234,7 @@ export default function OrdersPage() {
       {selectedOrder ? <OrderDetailDialog isUpdatingStatus={isUpdatingStatus} onClose={() => setSelectedOrder(null)} onRequestStatusChange={requestStatusChange} order={selectedOrder} /> : null}
 
       <AlertDialog open={Boolean(statusChange)} onOpenChange={(isOpen) => { if (!isOpen && !isUpdatingStatus) setStatusChange(null); }}>
-        <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>¿Cancelar pedido?</AlertDialogTitle><AlertDialogDescription>El pedido #{statusChange?.order.id} será cancelado. Esta acción no se puede deshacer.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={isUpdatingStatus}>Volver</AlertDialogCancel><AlertDialogAction disabled={isUpdatingStatus} onClick={(event) => { event.preventDefault(); if (statusChange) void updateStatus(statusChange.order, statusChange.status); }}>{isUpdatingStatus ? "Cancelando..." : "Cancelar pedido"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+        <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>¿Cancelar pedido?</AlertDialogTitle><AlertDialogDescription>El pedido #{statusChange?.order.id} será cancelado y su stock se repondrá. Esta acción no se puede deshacer.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={isUpdatingStatus}>Volver</AlertDialogCancel><AlertDialogAction disabled={isUpdatingStatus} onClick={(event) => { event.preventDefault(); if (statusChange) void updateStatus(statusChange.order, statusChange.status); }}>{isUpdatingStatus ? "Cancelando..." : "Cancelar pedido"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
       </AlertDialog>
 
       {toastMessage ? <div className={`fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-3 rounded-lg border bg-card p-4 text-sm shadow-lg ${toastMessage.type === "error" ? "text-destructive" : "text-emerald-600"}`} role="status"><span>{toastMessage.message}</span><Button aria-label="Cerrar mensaje" onClick={() => setToastMessage(null)} size="icon-xs" variant="ghost">×</Button></div> : null}
@@ -214,6 +247,125 @@ function EmptyRow({ destructive = false, text }: { destructive?: boolean; text: 
 
 function OrderDetailDialog({ isUpdatingStatus, onClose, onRequestStatusChange, order }: { isUpdatingStatus: boolean; onClose: () => void; onRequestStatusChange: (order: OrderDetail, status: string) => void; order: OrderDetail }) {
   const transitions = availableTransitions[order.status] ?? [];
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/20 p-4"><section aria-labelledby="order-detail-title" aria-modal="true" className="max-h-[90svh] w-full max-w-xl overflow-y-auto rounded-xl border bg-card p-6 shadow-lg" role="dialog"><div className="flex items-start justify-between gap-4"><div><h2 className="text-lg font-semibold" id="order-detail-title">Pedido #{order.id}</h2><p className="mt-1 text-sm text-muted-foreground">{formatDate(order.createdAt)}</p></div><Button aria-label="Cerrar" onClick={onClose} size="icon-sm" variant="ghost"><X aria-hidden="true" /></Button></div><div className="mt-6 grid gap-4 sm:grid-cols-2"><Detail label="Cliente" value={`${order.user?.name ?? "Cliente eliminado"} · ${order.user?.email ?? "Sin email"}`} /><Detail label="Pago" value={order.payment ? `${paymentLabels[order.payment.status] ?? order.payment.status} · ${order.payment.method}` : "Sin pago"} /></div><div className="mt-6"><h3 className="font-medium">Productos</h3><div className="mt-3 divide-y rounded-lg border">{order.orderDetails.map((item) => <div className="flex items-center justify-between gap-4 p-3 text-sm" key={item.id}><span>{item.product?.name ?? "Producto eliminado"} × {item.quantity}</span><span className="font-medium">{formatCurrency(Number(item.unitPrice) * item.quantity)}</span></div>)}</div></div><div className="mt-6 flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><Badge variant={statusVariant(order.status)}>{statusLabels[order.status] ?? order.status}</Badge>{transitions.length > 0 ? <select aria-label="Cambiar estado" className="h-9 rounded-lg border bg-background px-3 text-sm" disabled={isUpdatingStatus} onChange={(event) => { if (event.target.value) onRequestStatusChange(order, event.target.value); event.target.value = ""; }} value=""><option value="">Cambiar estado...</option>{transitions.map((nextStatus) => <option key={nextStatus} value={nextStatus}>{statusLabels[nextStatus]}</option>)}</select> : null}</div><span className="text-lg font-semibold">{formatCurrency(order.total)}</span></div></section></div>;
+  const isGuestOrder = !order.user && Boolean(order.guestName || order.guestEmail);
+  const customerName = order.user?.name ?? order.guestName ?? "Cliente eliminado";
+  const customerEmail = order.user?.email ?? order.guestEmail;
+  const addressLine = [order.shippingStreet, order.shippingStreetNumber]
+    .filter(Boolean)
+    .join(" ");
+  const localityLine = [order.shippingCity, order.shippingProvince]
+    .filter(Boolean)
+    .join(", ");
+  const postalLine = [localityLine, order.shippingPostalCode]
+    .filter(Boolean)
+    .join(" · ");
+  const hasShippingAddress = Boolean(addressLine || postalLine || order.shippingUnit || order.shippingReference);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/20 p-4">
+      <section
+        aria-labelledby="order-detail-title"
+        aria-modal="true"
+        className="max-h-[90svh] w-full max-w-2xl overflow-y-auto rounded-xl border bg-card p-6 shadow-lg"
+        role="dialog"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold" id="order-detail-title">Pedido #{order.id}</h2>
+              {isGuestOrder ? <Badge variant="outline">Compra como invitado</Badge> : null}
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">{formatDate(order.createdAt)}</p>
+          </div>
+          <Button aria-label="Cerrar" onClick={onClose} size="icon-sm" variant="ghost"><X aria-hidden="true" /></Button>
+        </div>
+
+        <div className="mt-6 grid gap-6 sm:grid-cols-2">
+          <section aria-labelledby="order-customer-heading" className="space-y-3">
+            <h3 className="font-medium" id="order-customer-heading">Contacto del cliente</h3>
+            <Detail label="Nombre" value={customerName} />
+            {customerEmail ? (
+              <Detail label="Email" value={customerEmail} />
+            ) : <Detail label="Email" value="Sin email" />}
+            {isGuestOrder && order.guestPhone ? (
+              <Detail label="Teléfono" value={order.guestPhone} />
+            ) : null}
+            {isGuestOrder && order.guestDniCuit ? (
+              <Detail label="DNI / CUIT" value={order.guestDniCuit} />
+            ) : null}
+          </section>
+          <section aria-labelledby="order-payment-heading" className="space-y-3">
+            <h3 className="font-medium" id="order-payment-heading">Pago</h3>
+            <Detail
+              label="Estado y método"
+              value={order.payment
+                ? `${paymentLabels[order.payment.status] ?? order.payment.status} · ${order.payment.method}`
+                : "Sin pago"}
+            />
+            <Detail label="Total del pedido" value={formatCurrency(order.total)} />
+          </section>
+        </div>
+
+        {hasShippingAddress ? (
+          <section aria-labelledby="order-shipping-heading" className="mt-6 rounded-lg border p-4">
+            <div className="flex items-center gap-2">
+              <MapPin aria-hidden="true" className="size-4 text-muted-foreground" />
+              <h3 className="font-medium" id="order-shipping-heading">Dirección de entrega</h3>
+            </div>
+            <address className="mt-3 space-y-1 text-sm not-italic">
+              {addressLine ? <p>{addressLine}</p> : null}
+              {postalLine ? <p>{postalLine}</p> : null}
+              {order.shippingUnit ? <p>Piso / departamento: {order.shippingUnit}</p> : null}
+              {order.shippingReference ? <p>Referencias: {order.shippingReference}</p> : null}
+            </address>
+          </section>
+        ) : null}
+
+        <section aria-labelledby="order-products-heading" className="mt-6">
+          <h3 className="font-medium" id="order-products-heading">Productos</h3>
+          <div className="mt-3 divide-y rounded-lg border">
+            {order.orderDetails.map((item) => (
+              <div className="flex items-center justify-between gap-4 p-3 text-sm" key={item.id}>
+                <span>{item.product?.name ?? "Producto eliminado"} × {item.quantity}</span>
+                <span className="font-medium">{formatCurrency(Number(item.unitPrice) * item.quantity)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <div className="mt-6 flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <Badge variant={statusVariant(order.status)}>{statusLabels[order.status] ?? order.status}</Badge>
+            {transitions.length > 0 ? (
+              <select
+                aria-label="Cambiar estado"
+                className="h-9 rounded-lg border bg-background px-3 text-sm"
+                disabled={isUpdatingStatus}
+                onChange={(event) => {
+                  if (event.target.value) onRequestStatusChange(order, event.target.value);
+                  event.target.value = "";
+                }}
+                value=""
+              >
+                <option value="">Cambiar estado...</option>
+                {transitions.map((nextStatus) => (
+                  <option key={nextStatus} value={nextStatus}>{statusLabels[nextStatus] ?? nextStatus}</option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+          <Button onClick={onClose} variant="outline">Cerrar</Button>
+        </div>
+      </section>
+    </div>
+  );
 }
-function Detail({ label, value }: { label: string; value: string }) { return <div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-sm font-medium">{value}</p></div>; }
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-1 break-words text-sm font-medium">{value}</p>
+    </div>
+  );
+}
