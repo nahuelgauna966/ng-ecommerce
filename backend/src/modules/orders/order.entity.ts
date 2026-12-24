@@ -32,13 +32,55 @@ export class Order {
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   total!: number;
 
-  @ManyToOne(() => User, (user: User) => user.orders, { onDelete: 'SET NULL', nullable: true })
-  user!: User;
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  guestName!: string | null;
 
-  @OneToMany(() => OrderDetail, (orderDetail: OrderDetail) => orderDetail.order, { cascade: true })
+  @Column({ type: 'varchar', length: 254, nullable: true })
+  guestEmail!: string | null;
+
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  guestPhone!: string | null;
+
+  @Column({ type: 'varchar', length: 11, nullable: true, select: false })
+  guestDniCuit!: string | null;
+
+  @Column({ type: 'varchar', length: 150, nullable: true })
+  shippingStreet!: string | null;
+
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  shippingStreetNumber!: string | null;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  shippingCity!: string | null;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  shippingProvince!: string | null;
+
+  @Column({ type: 'varchar', length: 12, nullable: true })
+  shippingPostalCode!: string | null;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  shippingUnit!: string | null;
+
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  shippingReference!: string | null;
+
+  @ManyToOne(() => User, (user: User) => user.orders, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
+  user!: User | null;
+
+  @OneToMany(
+    () => OrderDetail,
+    (orderDetail: OrderDetail) => orderDetail.order,
+    { cascade: true },
+  )
   orderDetails!: OrderDetail[];
 
-  @OneToOne(() => Payment, (payment: Payment) => payment.order, { cascade: true })
+  @OneToOne(() => Payment, (payment: Payment) => payment.order, {
+    cascade: true,
+  })
   payment!: Payment;
 
   @CreateDateColumn()

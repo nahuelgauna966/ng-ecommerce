@@ -35,8 +35,23 @@ interface OrderResponse {
   id?: number;
   status?: string;
   total?: number | string;
+  user?: { id?: number } | null;
+  guestName?: string | null;
+  guestEmail?: string | null;
+  guestDniCuit?: string | null;
+  shippingStreet?: string | null;
   orderDetails?: OrderDetailResponse[];
   message?: string;
+}
+
+interface GuestOrderConfirmationResponse {
+  orderNumber?: string;
+  status?: string;
+  message?: string;
+}
+
+interface AdminOrdersResponse {
+  data?: OrderResponse[];
 }
 
 async function parseJson<T>(res: Response): Promise<T> {
@@ -71,6 +86,8 @@ describe('Orders flow (e2e)', () => {
   let productAId: number;
   let productBId: number;
   let createdOrderId: number;
+  let guestOrderId: number;
+  const additionalGuestOrderIds: number[] = [];
 
   beforeAll(async () => {
     await db.connect();
@@ -173,6 +190,12 @@ describe('Orders flow (e2e)', () => {
     if (typeof createdOrderId === 'number') {
       await db.query('DELETE FROM orders WHERE id = $1', [createdOrderId]);
     }
+    if (typeof guestOrderId === 'number') {
+      await db.query('DELETE FROM orders WHERE id = $1', [guestOrderId]);
+    }
+    for (const orderId of additionalGuestOrderIds) {
+      await db.query('DELETE FROM orders WHERE id = $1', [orderId]);
+    }
     await db.query('DELETE FROM products WHERE name = ANY($1)', [
       [productAName, productBName],
     ]);
@@ -181,6 +204,200 @@ describe('Orders flow (e2e)', () => {
       [customerEmail, otherCustomerEmail, adminEmail],
     ]);
     await db.end();
+  });
+
+  describe('POST /orders/guest', () => {
+    it('crea un pedido sin autenticar, no asocia un email registrado y no expone PII', async () => {
+      const email = customerEmail;
+      const dniCuit = '27123456';
+      const res = await fetch(`${E2E_BASE_URL}/orders/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customer: {
+            name: '  Cliente Invitado  ',
+            email: ` ${email} `,
+            phone: '+5491123456789',
+            dniCuit,
+          },
+          shippingAddress: {
+            street: 'Av. Corrientes',
+            streetNumber: '1234',
+            city: 'CABA',
+            province: 'Buenos Aires',
+            postalCode: 'C1043AAZ',
+          },
+          items: [{ productId: productBId, quantity: 2 }],
+        }),
+      });
+      const body = await parseJson<GuestOrderConfirmationResponse>(res);
+      guestOrderId = Number(body.orderNumber);
+
+      expect(res.status).toBe(201);
+      expect(guestOrderId).toBeGreaterThan(0);
+      expect(body.status).toBe('pending');
+      expect(body.message).toMatch(/Pedido recibido/);
+      expect(Object.keys(body).sort()).toEqual(
+        ['message', 'orderNumber', 'status'].sort(),
+      );
+      expect(JSON.stringify(body)).not.toContain(email);
+      expect(JSON.stringify(body)).not.toContain(dniCuit);
+      expect(JSON.stringify(body)).not.toContain('Corrientes');
+
+      const saved = await db.query(
+        'SELECT "userId", "guestName", "guestEmail", "guestDniCuit", "shippingStreet", total FROM orders WHERE id = $1',
+        [guestOrderId],
+      );
+      expect(saved.rows[0]).toMatchObject({
+        userId: null,
+        guestName: 'Cliente Invitado',
+        guestEmail: email,
+        guestDniCuit: dniCuit,
+        shippingStreet: 'Av. Corrientes',
+        total: '100.00',
+      });
+    });
+
+    it('rechaza datos de contacto o dirección inválidos', async () => {
+      const res = await fetch(`${E2E_BASE_URL}/orders/guest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customer: {
+            name: 'Invitado',
+            email: 'no-es-email',
+            phone: '123',
+            dniCuit: 'abc',
+          },
+          shippingAddress: {
+            street: ' ',
+            streetNumber: '1',
+            city: 'CABA',
+            province: 'Buenos Aires',
+            postalCode: '1',
+          },
+          items: [{ productId: productAId, quantity: 1 }],
+        }),
+      });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('evita sobreventa ante dos pedidos simultáneos por el mismo stock', async () => {
+      const makeOrder = () =>
+        fetch(`${E2E_BASE_URL}/orders/guest`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customer: {
+              name: 'Compra concurrente',
+              email: 'concurrente@example.com',
+              phone: '+5491123456789',
+              dniCuit: '27123456',
+            },
+            shippingAddress: {
+              street: 'Av. Corrientes',
+              streetNumber: '1234',
+              city: 'CABA',
+              province: 'Buenos Aires',
+              postalCode: 'C1043AAZ',
+            },
+            items: [{ productId: productAId, quantity: 4 }],
+          }),
+        });
+      const responses = await Promise.all([makeOrder(), makeOrder()]);
+      const statuses = responses.map((response) => response.status).sort();
+
+      expect(statuses).toEqual([201, 400]);
+      const successfulResponse = responses.find(
+        (response) => response.status === 201,
+      )!;
+      const confirmation =
+        await parseJson<GuestOrderConfirmationResponse>(successfulResponse);
+      const orderId = Number(confirmation.orderNumber);
+      additionalGuestOrderIds.push(orderId);
+
+      const stockBeforeRestore = await db.query<{ quantity: number }>(
+        'SELECT quantity FROM stock WHERE "productId" = $1',
+        [productAId],
+      );
+      expect(Number(stockBeforeRestore.rows[0].quantity)).toBe(1);
+
+      const cancellation = await fetch(
+        `${E2E_BASE_URL}/orders/${orderId}/status`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({ status: 'cancelled' }),
+        },
+      );
+      expect(cancellation.status).toBe(200);
+      const stockAfterRestore = await db.query<{ quantity: number }>(
+        'SELECT quantity FROM stock WHERE "productId" = $1',
+        [productAId],
+      );
+      expect(Number(stockAfterRestore.rows[0].quantity)).toBe(productAStock);
+    });
+
+    it('permite a administración buscar el correo del pedido invitado y devolver su snapshot', async () => {
+      const res = await fetch(
+        `${E2E_BASE_URL}/orders?search=${encodeURIComponent(customerEmail)}`,
+        { headers: { Authorization: `Bearer ${adminToken}` } },
+      );
+      const body = await parseJson<AdminOrdersResponse>(res);
+      const guestOrder = body.data?.find((order) => order.id === guestOrderId);
+
+      expect(res.status).toBe(200);
+      expect(guestOrder).toMatchObject({
+        guestName: 'Cliente Invitado',
+        guestEmail: customerEmail,
+        guestDniCuit: '27123456',
+        shippingStreet: 'Av. Corrientes',
+      });
+      expect(guestOrder?.user).toBeNull();
+    });
+  });
+
+  describe('PATCH /orders/:id/status guest cancellation', () => {
+    it('restituye stock una sola vez cuando administración cancela el pedido', async () => {
+      const beforeCancellation = await db.query<{ quantity: number }>(
+        'SELECT quantity FROM stock WHERE "productId" = $1',
+        [productBId],
+      );
+      expect(Number(beforeCancellation.rows[0].quantity)).toBe(
+        productBStock - 2,
+      );
+
+      const cancel = () =>
+        fetch(`${E2E_BASE_URL}/orders/${guestOrderId}/status`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({ status: 'cancelled' }),
+        });
+
+      const cancellationResponses = await Promise.all([cancel(), cancel()]);
+      expect(
+        cancellationResponses.map((response) => response.status).sort(),
+      ).toEqual([200, 400]);
+      const successfulCancellation = cancellationResponses.find(
+        (response) => response.status === 200,
+      )!;
+      expect(
+        (await parseJson<OrderResponse>(successfulCancellation)).status,
+      ).toBe('cancelled');
+
+      const afterCancellation = await db.query<{ quantity: number }>(
+        'SELECT quantity FROM stock WHERE "productId" = $1',
+        [productBId],
+      );
+      expect(Number(afterCancellation.rows[0].quantity)).toBe(productBStock);
+    });
   });
 
   describe('POST /orders', () => {
